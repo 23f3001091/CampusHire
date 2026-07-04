@@ -1,0 +1,7 @@
+PPbackend/venv/
+PPbackend/instance/
+PPbackend/__pycache__/
+*.pyc
+
+PPfrontend/node_modules/
+.env
