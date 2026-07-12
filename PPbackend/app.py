@@ -5,6 +5,9 @@ from werkzeug.security import generate_password_hash, check_password_hash
 import config
 from models import *
 from datetime import datetime
+from routes.auth import auth_bp
+from routes.profile import profile_bp
+from routes.admin import admin_bp
 
 # Initialize Flask app
 app = Flask(__name__)
@@ -17,6 +20,10 @@ app.config['JWT_SECRET_KEY'] = config.JWT_SECRET_KEY
 app.config['JWT_ACCESS_TOKEN_EXPIRES'] = config.JWT_ACCESS_TOKEN_EXPIRES
 app.config['DEBUG'] = config.DEBUG
 
+# register blueprints 
+app.register_blueprint(auth_bp, url_prefix="/api/auth")
+app.register_blueprint(profile_bp, url_prefix="/api/profile")
+app.register_blueprint(admin_bp, url_prefix="/api/admin")
 # Initialize extensions
 db.init_app(app)
 CORS(app)
