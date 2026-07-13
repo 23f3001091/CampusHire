@@ -1,6 +1,5 @@
 from decimal import Decimal, InvalidOperation
-
-from flask import Blueprint, jsonify, request, g
+from flask import Blueprint, jsonify, request
 
 from flask_jwt_extended import (
     jwt_required,
@@ -20,8 +19,6 @@ from utils.decorators import (
     company_required
 )
 from utils.validators import validate_student_profile, validate_company_profile
-from flask import g
-
 
 profile_bp = Blueprint("profile", __name__)
 
@@ -29,9 +26,7 @@ profile_bp = Blueprint("profile", __name__)
 @profile_bp.route("/me", methods=["GET"])
 @jwt_required()
 def get_profile():
-
     user_id = get_jwt_identity()
-
     user = User.query.get(user_id)
 
     if not user:
@@ -48,11 +43,8 @@ def get_profile():
     }
 
     if user.role == "student":
-
         if user.student_profile:
-
             response["profile_completed"] = True
-
             response["profile"] = {
                 "full_name": user.student_profile.full_name,
                 "roll_number": user.student_profile.roll_number,
@@ -63,12 +55,13 @@ def get_profile():
             }
 
     elif user.role == "company":
-
         if user.company_profile:
             is_approved = user.company_profile.approval_status == "approved"
             response["profile_completed"] = True
             response["approval_status"] = user.company_profile.approval_status
             response["can_access_dashboard"] = is_approved
+            if user.company_profile.approval_status == "rejected":
+                response["rejection_reason"] = user.company_profile.rejection_reason
             response["profile"] = {
                 "company_name": user.company_profile.company_name,
                 "industry": user.company_profile.industry,
@@ -84,27 +77,29 @@ def get_profile():
         response["can_access_dashboard"] = True
 
     return jsonify({
-
         "success": True,
-
         "data": response
-
     }), 200
 
 #-------------------------------------------------------------Update Student Profile Route---------------------------------------------------------------
-
 @profile_bp.route("/student", methods=["POST"])
 @student_required
 def complete_student_profile():
+    # 1. Resolve Identity via Token (Fixed g.current_user bug)
+    user_id = get_jwt_identity()
+    user = User.query.get(user_id)
+    
+    if not user:
+        return jsonify({"success": False, "message": "User context not found."}), 404
+
+    # 2. Pre-emptive guard checks before unpacking input data (Optimized ordering)
+    if user.student_profile:
+        return jsonify({"success": False, "message": "Profile already exists."}), 409
+
     data = request.get_json(silent=True)
     validated_data, error = validate_student_profile(data)
     if error:
         return jsonify({"success": False, "message": error}), 400
-
-    user = g.current_user
-
-    if user.student_profile:
-        return jsonify({"success": False, "message": "Profile already exists."}), 409
 
     if StudentProfile.query.filter_by(roll_number=validated_data["roll_number"]).first():
         return jsonify({"success": False, "message": "Roll number already exists."}), 409
@@ -115,21 +110,25 @@ def complete_student_profile():
 
     return jsonify({"success": True, "message": "Student profile created successfully."}), 201
 
-
 # ------------------------------------------------------------POST Complete Company Profile---------------------------------------------------------------------
-
 @profile_bp.route("/company", methods=["POST"])
 @company_required
 def complete_company_profile():
+    # 1. Resolve Identity via Token (Fixed g.current_user bug)
+    user_id = get_jwt_identity()
+    user = User.query.get(user_id)
+    
+    if not user:
+        return jsonify({"success": False, "message": "User context not found."}), 404
+
+    # 2. Pre-emptive guard check
+    if user.company_profile:
+        return jsonify({"success": False, "message": "Company profile already exists."}), 409
+
     data = request.get_json(silent=True)
     validated_data, error = validate_company_profile(data)
     if error:
         return jsonify({"success": False, "message": error}), 400
-
-    user = g.current_user
-
-    if user.company_profile:
-        return jsonify({"success": False, "message": "Company profile already exists."}), 409
 
     # Default recruiters to an unapproved state until reviewed by an administrator
     profile = CompanyProfile(
