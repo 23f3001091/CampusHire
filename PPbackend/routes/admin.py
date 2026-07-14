@@ -8,7 +8,8 @@ from models import (
     CompanyProfile,
     StudentProfile,
     PlacementDrive,
-    Application
+    Application,
+    Offer
 )
 
 from utils.decorators import admin_required
@@ -459,3 +460,325 @@ def reject_company(company_id):
         "message": "Company rejected."
 
     }), 200
+
+
+# -------------------------------------------------------------
+# Get All Students
+# -------------------------------------------------------------
+@admin_bp.route("/students", methods=["GET"])
+@admin_required
+def get_all_students():
+
+    students = StudentProfile.query.order_by(
+        StudentProfile.created_at.desc()
+    ).all()
+
+    data = []
+
+    for student in students:
+
+        data.append({
+
+            "id": student.id,
+
+            "full_name": student.full_name,
+
+            "roll_number": student.roll_number,
+
+            "department": student.department,
+
+            "branch": student.branch,
+
+            "current_year": student.current_year,
+
+            "cgpa": float(student.cgpa),
+
+            "placement_status": student.placement_status,
+
+            "email": student.user.email,
+
+            "phone": student.phone,
+
+            "is_active": student.user.is_active,
+
+            "is_blacklisted": student.user.is_blacklisted
+
+        })
+
+    return jsonify({
+
+        "success": True,
+
+        "data": data
+
+    }), 200
+
+# -------------------------------------------------------------
+# Student Details
+# -------------------------------------------------------------
+@admin_bp.route("/student/<string:student_id>", methods=["GET"])
+@admin_required
+def get_student(student_id):
+
+    student = db.session.get(
+        StudentProfile,
+        student_id
+    )
+
+    if not student:
+
+        return jsonify({
+
+            "success": False,
+
+            "message": "Student not found."
+
+        }), 404
+
+    return jsonify({
+
+        "success": True,
+
+        "data": {
+
+            "id": student.id,
+
+            "full_name": student.full_name,
+
+            "roll_number": student.roll_number,
+
+            "department": student.department,
+
+            "branch": student.branch,
+
+            "current_year": student.current_year,
+
+            "cgpa": float(student.cgpa),
+
+            "skills": student.skills,
+
+            "certifications": student.certifications,
+
+            "linkedin_url": student.linkedin_url,
+
+            "github_url": student.github_url,
+
+            "resume_url": student.resume_url,
+
+            "placement_status": student.placement_status,
+
+            "email": student.user.email,
+
+            "phone": student.phone,
+
+            "is_active": student.user.is_active,
+
+            "is_blacklisted": student.user.is_blacklisted,
+
+            "created_at": student.created_at.isoformat()
+
+        }
+
+    }), 200
+
+# -------------------------------------------------------------
+# Search Students
+# -------------------------------------------------------------
+@admin_bp.route("/students/search", methods=["GET"])
+@admin_required
+def search_students():
+
+    query = request.args.get("q", "").strip()
+
+    students = StudentProfile.query.join(User).filter(
+
+        db.or_(
+
+            StudentProfile.full_name.ilike(f"%{query}%"),
+
+            StudentProfile.roll_number.ilike(f"%{query}%"),
+
+            User.email.ilike(f"%{query}%")
+
+        )
+
+    ).all()
+
+    data = []
+
+    for student in students:
+
+        data.append({
+
+            "id": student.id,
+
+            "full_name": student.full_name,
+
+            "roll_number": student.roll_number,
+
+            "branch": student.branch,
+
+            "department": student.department,
+
+            "email": student.user.email,
+
+            "placement_status": student.placement_status,
+
+            "is_active": student.user.is_active,
+
+            "is_blacklisted": student.user.is_blacklisted
+
+        })
+
+    return jsonify({
+
+        "success": True,
+
+        "data": data
+
+    }), 200
+
+# -------------------------------------------------------------
+# Activate Student
+# -------------------------------------------------------------
+@admin_bp.route("/student/<string:student_id>/activate", methods=["PUT"])
+@admin_required
+def activate_student(student_id):
+
+    student = db.session.get(
+        StudentProfile,
+        student_id
+    )
+
+    if not student:
+
+        return jsonify({
+
+            "success": False,
+
+            "message": "Student not found."
+
+        }), 404
+
+    student.user.is_active = True
+
+    db.session.commit()
+
+    return jsonify({
+
+        "success": True,
+
+        "message": "Student activated successfully."
+
+    }), 200
+
+# -------------------------------------------------------------
+# Deactivate Student
+# -------------------------------------------------------------
+@admin_bp.route("/student/<string:student_id>/deactivate", methods=["PUT"])
+@admin_required
+def deactivate_student(student_id):
+
+    student = db.session.get(
+        StudentProfile,
+        student_id
+    )
+
+    if not student:
+
+        return jsonify({
+
+            "success": False,
+
+            "message": "Student not found."
+
+        }), 404
+
+    student.user.is_active = False
+
+    db.session.commit()
+
+    return jsonify({
+
+        "success": True,
+
+        "message": "Student deactivated successfully."
+
+    }), 200
+
+# -------------------------------------------------------------
+# Blacklist Student
+# -------------------------------------------------------------
+@admin_bp.route("/student/<string:student_id>/blacklist", methods=["PUT"])
+@admin_required
+def blacklist_student(student_id):
+
+    student = db.session.get(
+        StudentProfile,
+        student_id
+    )
+
+    if not student:
+
+        return jsonify({
+
+            "success": False,
+
+            "message": "Student not found."
+
+        }), 404
+
+    body = request.get_json(silent=True) or {}
+
+    student.user.is_blacklisted = True
+
+    student.user.blacklist_reason = body.get("reason")
+
+    db.session.commit()
+
+    return jsonify({
+
+        "success": True,
+
+        "message": "Student blacklisted successfully."
+
+    }), 200
+
+# -------------------------------------------------------------
+# Remove Student
+# -------------------------------------------------------------
+@admin_bp.route("/student/<string:student_id>", methods=["DELETE"])
+@admin_required
+def delete_student(student_id):
+
+    student = db.session.get(
+        StudentProfile,
+        student_id
+    )
+
+    if not student:
+
+        return jsonify({
+
+            "success": False,
+
+            "message": "Student not found."
+
+        }), 404
+
+    student.user.is_active = False
+
+    student.user.is_blacklisted = True
+
+    student.user.blacklist_reason = "Removed by admin"
+
+    db.session.commit()
+
+    return jsonify({
+
+        "success": True,
+
+        "message": "Student removed successfully."
+
+    }), 200
+
