@@ -11,7 +11,8 @@ from models import (
     PlacementDrive,
     Application,
     Interview,
-    Offer
+    Offer,
+    Notification
     )
 
 from utils.decorators import company_required
@@ -533,5 +534,491 @@ def update_application_status(application_id):
     return jsonify({
         "success": True,
         "message": "Application updated successfully."
+    }), 200
+
+# -------------------------------------------------------------
+# Schedule Interview
+# -------------------------------------------------------------
+@company_bp.route("/application/<string:application_id>/interview", methods=["POST"])
+@company_required
+def schedule_interview(application_id):
+
+    company = get_logged_in_company()
+
+    application = db.session.get(
+        Application,
+        application_id
+    )
+
+    if not application:
+
+        return jsonify({
+            "success": False,
+            "message": "Application not found."
+        }), 404
+
+    if application.drive.company_id != company.id:
+
+        return jsonify({
+            "success": False,
+            "message": "Unauthorized."
+        }), 403
+
+    body = request.get_json()
+
+    interview = Interview(
+
+        application_id=application.id,
+
+        round_number=body["round_number"],
+
+        round_name=body["round_name"],
+
+        scheduled_at=datetime.strptime(
+            body["scheduled_at"],
+            "%Y-%m-%d %H:%M"
+        ),
+
+        mode=body["mode"],
+
+        location_or_link=body["location_or_link"]
+
+    )
+
+    application.status = "interviewing"
+
+    db.session.add(interview)
+
+    notification = Notification(
+
+        user_id=application.student.user_id,
+
+        title="Interview Scheduled",
+
+        message=f"Interview scheduled for {application.drive.job_title}",
+
+        type="application",
+
+        ref_id=application.id
+
+    )
+
+    db.session.add(notification)
+
+    db.session.commit()
+
+    return jsonify({
+
+        "success": True,
+
+        "message": "Interview scheduled successfully."
+
+    }), 201
+
+# -------------------------------------------------------------
+# View Interviews
+# -------------------------------------------------------------
+@company_bp.route("/application/<string:application_id>/interviews", methods=["GET"])
+@company_required
+def get_interviews(application_id):
+
+    company = get_logged_in_company()
+
+    application = db.session.get(
+        Application,
+        application_id
+    )
+
+    if not application:
+
+        return jsonify({
+
+            "success": False,
+
+            "message": "Application not found."
+
+        }), 404
+
+    if application.drive.company_id != company.id:
+
+        return jsonify({
+
+            "success": False,
+
+            "message": "Unauthorized."
+
+        }), 403
+
+    data = []
+
+    for interview in application.interviews:
+
+        data.append({
+
+            "id": interview.id,
+
+            "round_number": interview.round_number,
+
+            "round_name": interview.round_name,
+
+            "scheduled_at": interview.scheduled_at.isoformat(),
+
+            "mode": interview.mode,
+
+            "location_or_link": interview.location_or_link,
+
+            "result": interview.result
+
+        })
+
+    return jsonify({
+
+        "success": True,
+
+        "data": data
+
+    }), 200
+
+# -------------------------------------------------------------
+# Update Interview Result
+# -------------------------------------------------------------
+@company_bp.route("/interview/<string:interview_id>", methods=["PUT"])
+@company_required
+def update_interview(interview_id):
+
+    interview = db.session.get(
+        Interview,
+        interview_id
+    )
+
+    if not interview:
+
+        return jsonify({
+
+            "success": False,
+
+            "message": "Interview not found."
+
+        }), 404
+
+    body = request.get_json()
+
+    interview.result = body["result"]
+
+    db.session.commit()
+
+    return jsonify({
+
+        "success": True,
+
+        "message": "Interview updated."
+
+    }), 200
+
+# -------------------------------------------------------------
+# Delete Interview
+# -------------------------------------------------------------
+@company_bp.route("/interview/<string:interview_id>", methods=["DELETE"])
+@company_required
+def delete_interview(interview_id):
+
+    interview = db.session.get(
+        Interview,
+        interview_id
+    )
+
+    if not interview:
+
+        return jsonify({
+
+            "success": False,
+
+            "message": "Interview not found."
+
+        }), 404
+
+    db.session.delete(interview)
+
+    db.session.commit()
+
+    return jsonify({
+
+        "success": True,
+
+        "message": "Interview deleted."
+
+    }), 200
+
+# -------------------------------------------------------------
+# Issue Offer
+# -------------------------------------------------------------
+@company_bp.route("/application/<string:application_id>/offer", methods=["POST"])
+@company_required
+def issue_offer(application_id):
+
+    company = get_logged_in_company()
+
+    application = db.session.get(
+        Application,
+        application_id
+    )
+
+    if not application:
+
+        return jsonify({
+            "success": False,
+            "message": "Application not found."
+        }), 404
+
+    if application.drive.company_id != company.id:
+
+        return jsonify({
+            "success": False,
+            "message": "Unauthorized."
+        }), 403
+
+    if application.offer:
+
+        return jsonify({
+            "success": False,
+            "message": "Offer already exists."
+        }), 409
+
+    body = request.get_json()
+
+    offer = Offer(
+
+        application_id=application.id,
+
+        drive_id=application.drive.id,
+
+        student_id=application.student.id,
+
+        ctc_lpa=body["ctc_lpa"],
+
+        designation=body["designation"],
+
+        location=body["location"],
+
+        joining_date=datetime.strptime(
+            body["joining_date"],
+            "%Y-%m-%d"
+        ).date()
+
+    )
+
+    if application.status != "selected":
+        return jsonify({
+            "success": False,
+            "message": "Application must be marked as selected before issuing an offer."
+        }), 400
+
+    application.student.placement_status = "placed"
+
+    db.session.add(offer)
+
+    notification = Notification(
+
+        user_id=application.student.user_id,
+
+        title="Offer Received",
+
+        message=f"You have received an offer from {company.company_name}",
+
+        type="offer",
+
+        ref_id=offer.id
+
+    )
+
+    db.session.add(notification)
+
+    db.session.commit()
+
+    return jsonify({
+
+        "success": True,
+
+        "message": "Offer issued successfully.",
+
+        "offer_id": offer.id
+
+    }), 201
+
+# -------------------------------------------------------------
+# Company Offers
+# -------------------------------------------------------------
+@company_bp.route("/offers", methods=["GET"])
+@company_required
+def company_offers():
+
+    company = get_logged_in_company()
+
+    offers = Offer.query.join(
+        PlacementDrive
+    ).filter(
+
+        PlacementDrive.company_id == company.id
+
+    ).all()
+
+    data = []
+
+    for offer in offers:
+
+        data.append({
+
+            "offer_id": offer.id,
+
+            "student_name": offer.student.full_name,
+
+            "job_title": offer.drive.job_title,
+
+            "designation": offer.designation,
+
+            "ctc_lpa": float(offer.ctc_lpa),
+
+            "status": offer.status,
+
+            "issued_at": offer.issued_at.isoformat()
+
+        })
+
+    return jsonify({
+
+        "success": True,
+
+        "data": data
+
+    }), 200
+
+# -------------------------------------------------------------
+# Offer Details
+# -------------------------------------------------------------
+@company_bp.route("/offer/<string:offer_id>", methods=["GET"])
+@company_required
+def offer_details(offer_id):
+
+    company = get_logged_in_company()
+
+    offer = db.session.get(
+        Offer,
+        offer_id
+    )
+
+    if not offer:
+
+        return jsonify({
+
+            "success": False,
+
+            "message": "Offer not found."
+
+        }), 404
+
+    if offer.drive.company_id != company.id:
+
+        return jsonify({
+
+            "success": False,
+
+            "message": "Unauthorized."
+
+        }), 403
+
+    return jsonify({
+
+        "success": True,
+
+        "data": {
+
+            "student_name": offer.student.full_name,
+
+            "company": offer.drive.company.company_name,
+
+            "designation": offer.designation,
+
+            "ctc_lpa": float(offer.ctc_lpa),
+
+            "location": offer.location,
+
+            "joining_date": (
+
+                offer.joining_date.isoformat()
+
+                if offer.joining_date
+
+                else None
+
+            ),
+
+            "status": offer.status,
+
+            "issued_at": offer.issued_at.isoformat()
+
+        }
+
+    }), 200
+
+# -------------------------------------------------------------
+# Revoke Offer
+# -------------------------------------------------------------
+@company_bp.route("/offer/<string:offer_id>/revoke", methods=["PUT"])
+@company_required
+def revoke_offer(offer_id):
+
+    company = get_logged_in_company()
+
+    offer = db.session.get(
+        Offer,
+        offer_id
+    )
+
+    if not offer:
+
+        return jsonify({
+
+            "success": False,
+
+            "message": "Offer not found."
+
+        }), 404
+
+    if offer.drive.company_id != company.id:
+
+        return jsonify({
+
+            "success": False,
+
+            "message": "Unauthorized."
+
+        }), 403
+
+    offer.status = "revoked"
+
+    notification = Notification(
+
+        user_id=offer.student.user_id,
+
+        title="Offer Revoked",
+
+        message=f"Your offer from {company.company_name} has been revoked.",
+
+        type="offer",
+
+        ref_id=offer.id
+
+    )
+
+    db.session.add(notification)
+
+    db.session.commit()
+
+    return jsonify({
+
+        "success": True,
+
+        "message": "Offer revoked successfully."
+
     }), 200
 
