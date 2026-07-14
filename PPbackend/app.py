@@ -9,6 +9,7 @@ from routes.auth import auth_bp
 from routes.profile import profile_bp
 from routes.admin import admin_bp
 from routes.company import company_bp
+from routes.student import student_bp
 
 # Initialize Flask app
 app = Flask(__name__)
@@ -26,6 +27,8 @@ app.register_blueprint(auth_bp, url_prefix="/api/auth")
 app.register_blueprint(profile_bp, url_prefix="/api/profile")
 app.register_blueprint(admin_bp, url_prefix="/api/admin")
 app.register_blueprint(company_bp, url_prefix="/api/company")
+app.register_blueprint(student_bp, url_prefix="/api/student")
+
 # Initialize extensions
 db.init_app(app)
 CORS(app)

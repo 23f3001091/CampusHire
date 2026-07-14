@@ -4,12 +4,15 @@ from flask import Blueprint, jsonify, request
 from flask_jwt_extended import get_jwt_identity
 
 from models import (
+    Offer,
     db,
     User,
     CompanyProfile,
     PlacementDrive,
-    Application
-)
+    Application,
+    Interview,
+    Offer
+    )
 
 from utils.decorators import company_required
 
@@ -346,4 +349,189 @@ def placement_drive_details(drive_id):
 
     }), 200
 
+
+# -------------------------------------------------------------
+# Publish Placement Drive
+# -------------------------------------------------------------
+@company_bp.route("/placement-drive/<string:drive_id>/publish", methods=["PUT"])
+@company_required
+def publish_drive(drive_id):
+
+    company = get_logged_in_company()
+
+    drive = PlacementDrive.query.filter_by(
+        id=drive_id,
+        company_id=company.id
+    ).first()
+
+    if not drive:
+        return jsonify({
+            "success": False,
+            "message": "Placement drive not found."
+        }), 404
+
+    if drive.status != "draft":
+        return jsonify({
+            "success": False,
+            "message": "Only draft drives can be published."
+        }), 400
+
+    drive.status = "active"
+
+    db.session.commit()
+
+    return jsonify({
+        "success": True,
+        "message": "Placement drive published successfully."
+    }), 200
+
+# -------------------------------------------------------------
+# Complete Placement Drive
+# -------------------------------------------------------------
+@company_bp.route("/placement-drive/<string:drive_id>/complete", methods=["PUT"])
+@company_required
+def complete_drive(drive_id):
+
+    company = get_logged_in_company()
+
+    drive = PlacementDrive.query.filter_by(
+        id=drive_id,
+        company_id=company.id
+    ).first()
+
+    if not drive:
+        return jsonify({
+            "success": False,
+            "message": "Placement drive not found."
+        }), 404
+
+    drive.status = "completed"
+
+    db.session.commit()
+
+    return jsonify({
+        "success": True,
+        "message": "Placement drive marked as completed."
+    }), 200
+
+# -------------------------------------------------------------
+# Cancel Placement Drive
+# -------------------------------------------------------------
+@company_bp.route("/placement-drive/<string:drive_id>/cancel", methods=["PUT"])
+@company_required
+def cancel_drive(drive_id):
+
+    company = get_logged_in_company()
+
+    drive = PlacementDrive.query.filter_by(
+        id=drive_id,
+        company_id=company.id
+    ).first()
+
+    if not drive:
+        return jsonify({
+            "success": False,
+            "message": "Placement drive not found."
+        }), 404
+
+    drive.status = "cancelled"
+
+    db.session.commit()
+
+    return jsonify({
+        "success": True,
+        "message": "Placement drive cancelled."
+    }), 200
+
+# -------------------------------------------------------------
+# Applications for Placement Drive
+# -------------------------------------------------------------
+@company_bp.route("/placement-drive/<string:drive_id>/applications", methods=["GET"])
+@company_required
+def drive_applications(drive_id):
+
+    company = get_logged_in_company()
+
+    drive = PlacementDrive.query.filter_by(
+        id=drive_id,
+        company_id=company.id
+    ).first()
+
+    if not drive:
+        return jsonify({
+            "success": False,
+            "message": "Placement drive not found."
+        }), 404
+
+    data = []
+
+    for app in drive.applications:
+
+        student = app.student
+
+        data.append({
+
+            "application_id": app.id,
+
+            "student_id": student.id,
+
+            "student_name": student.full_name,
+
+            "roll_number": student.roll_number,
+
+            "branch": student.branch,
+
+            "cgpa": float(student.cgpa),
+
+            "status": app.status,
+
+            "applied_at": app.applied_at.isoformat()
+
+        })
+
+    return jsonify({
+        "success": True,
+        "data": data
+    }), 200
+
+# -------------------------------------------------------------
+# Update Application Status
+# -------------------------------------------------------------
+@company_bp.route("/application/<string:application_id>/status", methods=["PUT"])
+@company_required
+def update_application_status(application_id):
+
+    company = get_logged_in_company()
+
+    application = db.session.get(
+        Application,
+        application_id
+    )
+
+    if not application:
+        return jsonify({
+            "success": False,
+            "message": "Application not found."
+        }), 404
+
+    if application.drive.company_id != company.id:
+        return jsonify({
+            "success": False,
+            "message": "Unauthorized."
+        }), 403
+
+    body = request.get_json()
+
+    application.status = body["status"]
+
+    application.company_remarks = body.get("remarks")
+
+    application.status_updated_at = datetime.utcnow()
+
+    db.session.commit()
+
+    return jsonify({
+        "success": True,
+        "message": "Application updated successfully."
+    }), 200
 

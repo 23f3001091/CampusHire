@@ -782,3 +782,253 @@ def delete_student(student_id):
 
     }), 200
 
+# -------------------------------------------------------------
+# Pending Placement Drives
+# -------------------------------------------------------------
+@admin_bp.route("/placement-drives/pending", methods=["GET"])
+@admin_required
+def get_pending_placement_drives():
+
+    drives = PlacementDrive.query.filter_by(
+        status="draft"
+    ).order_by(
+        PlacementDrive.created_at.desc()
+    ).all()
+
+    data = []
+
+    for drive in drives:
+
+        data.append({
+
+            "id": drive.id,
+
+            "company_id": drive.company.id,
+
+            "company_name": drive.company.company_name,
+
+            "job_title": drive.job_title,
+
+            "job_type": drive.job_type,
+
+            "location": drive.location,
+
+            "ctc_lpa": float(drive.ctc_lpa),
+
+            "application_deadline": drive.application_deadline.isoformat(),
+
+            "drive_date": drive.drive_date.isoformat(),
+
+            "created_at": drive.created_at.isoformat()
+
+        })
+
+    return jsonify({
+
+        "success": True,
+
+        "data": data
+
+    }), 200
+
+# -------------------------------------------------------------
+# Approve Placement Drive
+# -------------------------------------------------------------
+@admin_bp.route("/placement-drive/<string:drive_id>/approve", methods=["PUT"])
+@admin_required
+def approve_placement_drive(drive_id):
+
+    drive = db.session.get(
+        PlacementDrive,
+        drive_id
+    )
+
+    if not drive:
+
+        return jsonify({
+
+            "success": False,
+
+            "message": "Placement drive not found."
+
+        }), 404
+
+    if drive.status == "active":
+
+        return jsonify({
+
+            "success": False,
+
+            "message": "Placement drive already approved."
+
+        }), 409
+
+    drive.status = "active"
+
+    db.session.commit()
+
+    return jsonify({
+
+        "success": True,
+
+        "message": "Placement drive approved successfully."
+
+    }), 200
+
+# -------------------------------------------------------------
+# All Placement Drives
+# -------------------------------------------------------------
+@admin_bp.route("/placement-drives", methods=["GET"])
+@admin_required
+def get_all_placement_drives():
+
+    drives = PlacementDrive.query.order_by(
+        PlacementDrive.created_at.desc()
+    ).all()
+
+    data = []
+
+    for drive in drives:
+
+        data.append({
+
+            "id": drive.id,
+
+            "company_name": drive.company.company_name,
+
+            "job_title": drive.job_title,
+
+            "job_type": drive.job_type,
+
+            "location": drive.location,
+
+            "status": drive.status,
+
+            "ctc_lpa": float(drive.ctc_lpa),
+
+            "application_deadline": drive.application_deadline.isoformat(),
+
+            "drive_date": drive.drive_date.isoformat(),
+
+            "applications": len(drive.applications)
+
+        })
+
+    return jsonify({
+
+        "success": True,
+
+        "data": data
+
+    }), 200
+
+# -------------------------------------------------------------
+# Placement Drive Details
+# -------------------------------------------------------------
+@admin_bp.route("/placement-drive/<string:drive_id>", methods=["GET"])
+@admin_required
+def get_placement_drive(drive_id):
+
+    drive = db.session.get(
+        PlacementDrive,
+        drive_id
+    )
+
+    if not drive:
+
+        return jsonify({
+
+            "success": False,
+
+            "message": "Placement drive not found."
+
+        }), 404
+
+    return jsonify({
+
+        "success": True,
+
+        "data": {
+
+            "id": drive.id,
+
+            "company_name": drive.company.company_name,
+
+            "job_title": drive.job_title,
+
+            "job_description": drive.job_description,
+
+            "job_type": drive.job_type,
+
+            "ctc_lpa": float(drive.ctc_lpa),
+
+            "eligible_branches": drive.eligible_branches,
+
+            "min_cgpa": float(drive.min_cgpa),
+
+            "eligible_year": drive.eligible_year,
+
+            "max_backlogs": drive.max_backlogs,
+
+            "location": drive.location,
+
+            "application_deadline": drive.application_deadline.isoformat(),
+
+            "drive_date": drive.drive_date.isoformat(),
+
+            "status": drive.status,
+
+            "applications": len(drive.applications)
+
+        }
+
+    }), 200
+
+# -------------------------------------------------------------
+# Search Placement Drives
+# -------------------------------------------------------------
+@admin_bp.route("/placement-drives/search", methods=["GET"])
+@admin_required
+def search_placement_drives():
+
+    query = request.args.get("q", "").strip()
+
+    drives = PlacementDrive.query.join(CompanyProfile).filter(
+
+        db.or_(
+
+            PlacementDrive.job_title.ilike(f"%{query}%"),
+
+            CompanyProfile.company_name.ilike(f"%{query}%")
+
+        )
+
+    ).all()
+
+    data = []
+
+    for drive in drives:
+
+        data.append({
+
+            "id": drive.id,
+
+            "company_name": drive.company.company_name,
+
+            "job_title": drive.job_title,
+
+            "status": drive.status,
+
+            "location": drive.location,
+
+            "applications": len(drive.applications)
+
+        })
+
+    return jsonify({
+
+        "success": True,
+
+        "data": data
+
+    }), 200
