@@ -16,6 +16,7 @@ from models import (
     )
 
 from utils.decorators import company_required
+from utils.cache import cache_response, invalidate_cache
 
 company_bp = Blueprint("company", __name__)
 
@@ -148,6 +149,7 @@ def update_company_profile():
     company.updated_at = datetime.utcnow()
 
     db.session.commit()
+    invalidate_cache("companies")
 
     return jsonify({
 
@@ -223,6 +225,8 @@ def create_placement_drive():
     db.session.add(drive)
 
     db.session.commit()
+    invalidate_cache("drives")
+    invalidate_cache("company_drives")
 
     return jsonify({
 
@@ -239,6 +243,7 @@ def create_placement_drive():
 # -------------------------------------------------------------
 @company_bp.route("/placement-drives", methods=["GET"])
 @company_required
+@cache_response(timeout=300, key_prefix="company_drives")
 def my_placement_drives():
 
     company = get_logged_in_company()
@@ -407,6 +412,8 @@ def update_placement_drive(drive_id):
         ).date()
 
     db.session.commit()
+    invalidate_cache("drives")
+    invalidate_cache("company_drives")
 
     return jsonify({
         "success": True,
@@ -443,6 +450,8 @@ def publish_drive(drive_id):
     drive.status = "active"
 
     db.session.commit()
+    invalidate_cache("drives")
+    invalidate_cache("company_drives")
 
     return jsonify({
         "success": True,
@@ -472,6 +481,8 @@ def complete_drive(drive_id):
     drive.status = "completed"
 
     db.session.commit()
+    invalidate_cache("drives")
+    invalidate_cache("company_drives")
 
     return jsonify({
         "success": True,
@@ -501,6 +512,8 @@ def cancel_drive(drive_id):
     drive.status = "cancelled"
 
     db.session.commit()
+    invalidate_cache("drives")
+    invalidate_cache("company_drives")
 
     return jsonify({
         "success": True,

@@ -13,6 +13,7 @@ from models import (
 )
 
 from utils.decorators import admin_required
+from utils.cache import cache_response, invalidate_cache
 admin_bp = Blueprint("admin", __name__)
 
 # -------------------------------------------------------------
@@ -53,6 +54,7 @@ def admin_dashboard():
 # -------------------------------------------------------------
 @admin_bp.route("/companies", methods=["GET"])
 @admin_required
+@cache_response(timeout=300, key_prefix="companies")
 def get_all_companies():
 
     companies = CompanyProfile.query.order_by(
@@ -158,6 +160,7 @@ def get_company(company_id):
 # -------------------------------------------------------------
 @admin_bp.route("/companies/search", methods=["GET"])
 @admin_required
+@cache_response(timeout=300, key_prefix="companies")
 def search_companies():
 
     query = request.args.get("q", "").strip()
@@ -227,6 +230,7 @@ def activate_company(company_id):
     company.user.is_active = True
 
     db.session.commit()
+    invalidate_cache("companies")
 
     return jsonify({
 
@@ -261,6 +265,7 @@ def deactivate_company(company_id):
     company.user.is_active = False
 
     db.session.commit()
+    invalidate_cache("companies")
 
     return jsonify({
 
@@ -299,6 +304,7 @@ def blacklist_company(company_id):
     company.user.blacklist_reason = body.get("reason")
 
     db.session.commit()
+    invalidate_cache("companies")
 
     return jsonify({
 
@@ -337,6 +343,7 @@ def delete_company(company_id):
     company.user.blacklist_reason = "Removed by admin"
 
     db.session.commit()
+    invalidate_cache("companies")
 
     return jsonify({
 
@@ -467,6 +474,7 @@ def reject_company(company_id):
 # -------------------------------------------------------------
 @admin_bp.route("/students", methods=["GET"])
 @admin_required
+@cache_response(timeout=300, key_prefix="students")
 def get_all_students():
 
     students = StudentProfile.query.order_by(
@@ -586,6 +594,7 @@ def get_student(student_id):
 # -------------------------------------------------------------
 @admin_bp.route("/students/search", methods=["GET"])
 @admin_required
+@cache_response(timeout=300, key_prefix="students")
 def search_students():
 
     query = request.args.get("q", "").strip()
@@ -663,6 +672,7 @@ def activate_student(student_id):
     student.user.is_active = True
 
     db.session.commit()
+    invalidate_cache("students")
 
     return jsonify({
 
@@ -697,6 +707,7 @@ def deactivate_student(student_id):
     student.user.is_active = False
 
     db.session.commit()
+    invalidate_cache("students")
 
     return jsonify({
 
@@ -735,6 +746,7 @@ def blacklist_student(student_id):
     student.user.blacklist_reason = body.get("reason")
 
     db.session.commit()
+    invalidate_cache("students")
 
     return jsonify({
 
@@ -773,6 +785,7 @@ def delete_student(student_id):
     student.user.blacklist_reason = "Removed by admin"
 
     db.session.commit()
+    invalidate_cache("students")
 
     return jsonify({
 
@@ -866,6 +879,8 @@ def approve_placement_drive(drive_id):
     drive.status = "active"
 
     db.session.commit()
+    invalidate_cache("drives")
+    invalidate_cache("company_drives")
 
     return jsonify({
 
@@ -910,6 +925,8 @@ def reject_placement_drive(drive_id):
     drive.status = "cancelled"
 
     db.session.commit()
+    invalidate_cache("drives")
+    invalidate_cache("company_drives")
 
     return jsonify({
 
@@ -924,6 +941,7 @@ def reject_placement_drive(drive_id):
 # -------------------------------------------------------------
 @admin_bp.route("/placement-drives", methods=["GET"])
 @admin_required
+@cache_response(timeout=300, key_prefix="drives")
 def get_all_placement_drives():
 
     drives = PlacementDrive.query.order_by(
@@ -1033,6 +1051,7 @@ def get_placement_drive(drive_id):
 # -------------------------------------------------------------
 @admin_bp.route("/placement-drives/search", methods=["GET"])
 @admin_required
+@cache_response(timeout=300, key_prefix="drives")
 def search_placement_drives():
 
     query = request.args.get("q", "").strip()
@@ -1143,4 +1162,4 @@ def trigger_reminders():
         "message": "Reminders scan triggered manually.",
         "detail": res
     }), 200
-
+

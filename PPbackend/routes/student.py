@@ -16,8 +16,10 @@ from models import (
 )
 
 from utils.decorators import student_required
+from utils.cache import cache_response, invalidate_cache
 
 student_bp = Blueprint("student", __name__)
+
 
 def get_logged_in_student():
 
@@ -90,6 +92,7 @@ def student_dashboard():
 # get student profile
 @student_bp.route("/profile", methods=["GET"])
 @student_required
+@cache_response(timeout=300, key_prefix="student_profile")
 def student_profile():
 
     student = get_logged_in_student()
@@ -204,6 +207,8 @@ def update_student_profile():
     )
 
     db.session.commit()
+    invalidate_cache("students")
+    invalidate_cache("student_profile")
 
     return jsonify({
 
@@ -216,6 +221,7 @@ def update_student_profile():
 #View Active Placement Drives
 @student_bp.route("/placement-drives", methods=["GET"])
 @student_required
+@cache_response(timeout=300, key_prefix="drives")
 def available_drives():
 
     student = get_logged_in_student()
@@ -722,6 +728,7 @@ def update_offer_status(offer_id):
 # -------------------------------------------------------------
 @student_bp.route("/companies", methods=["GET"])
 @student_required
+@cache_response(timeout=600, key_prefix="companies")
 def get_approved_companies():
     companies = CompanyProfile.query.filter_by(approval_status="approved").all()
     data = []
