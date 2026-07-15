@@ -6,9 +6,15 @@
         <h2 class="fw-bold text-primary mb-1">Applications & Offers</h2>
         <p class="text-muted mb-0">Monitor your recruitment progress, view upcoming interviews, and manage job offers.</p>
       </div>
-      <router-link class="btn btn-outline-secondary btn-sm" to="/student/dashboard">
-        <i class="bi bi-arrow-left"></i> Back to Dashboard
-      </router-link>
+      <div class="d-flex gap-2">
+        <button class="btn btn-primary btn-sm" @click="handleExport" :disabled="exporting">
+          <i class="bi bi-file-earmark-spreadsheet me-1"></i>
+          {{ exporting ? 'Exporting...' : 'Export Applications (CSV)' }}
+        </button>
+        <router-link class="btn btn-outline-secondary btn-sm" to="/student/dashboard">
+          <i class="bi bi-arrow-left"></i> Back to Dashboard
+        </router-link>
+      </div>
     </div>
 
     <div v-if="error" class="alert alert-danger shadow-sm mb-4">{{ error }}</div>
@@ -187,7 +193,7 @@
 <script setup>
 import { ref, onMounted } from "vue";
 import { Modal } from "bootstrap";
-import { getApplications, getPlacementHistory, withdrawApplication, respondToOffer, getApplicationDetails } from "@/api/student";
+import { getApplications, getPlacementHistory, withdrawApplication, respondToOffer, getApplicationDetails, triggerCSVExport } from "@/api/student";
 
 let modalInstance = null;
 
@@ -207,6 +213,19 @@ const error = ref("");
 const applications = ref([]);
 const offers = ref([]);
 const selectedAppDetails = ref(null);
+const exporting = ref(false);
+
+async function handleExport() {
+  exporting.value = true;
+  try {
+    const res = await triggerCSVExport();
+    alert(res.data.message || "CSV export started. Check notifications shortly!");
+  } catch (err) {
+    alert(err.response?.data?.message || "Failed to start export.");
+  } finally {
+    exporting.value = false;
+  }
+}
 
 function statusBadgeClass(status) {
   if (status === "selected") return "bg-success";

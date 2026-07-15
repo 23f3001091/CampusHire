@@ -83,3 +83,12 @@ export function getApplicationDetails(applicationId) {
   return api.get(`/company/application/${applicationId}`);
 }
 
+export function triggerPlacementsExport() {
+  return api.post("/company/export-placements");
+}
+
+export function triggerPlacementReport() {
+  return api.post("/company/generate-report");
+}
+
+

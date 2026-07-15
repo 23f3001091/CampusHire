@@ -48,6 +48,11 @@ export function getStudentCompanyDetails(companyId) {
   return api.get(`/student/company/${companyId}`);
 }
 
+export function triggerCSVExport() {
+  return api.post("/student/export-applications");
+}
+
+
 
 
 

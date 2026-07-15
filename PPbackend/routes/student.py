@@ -793,4 +793,27 @@ def get_company_details(company_id):
         }
     }), 200
 
+# -------------------------------------------------------------
+# Trigger CSV Export (Async)
+# -------------------------------------------------------------
+@student_bp.route("/export-applications", methods=["POST"])
+@student_required
+def export_student_apps():
+    student = get_logged_in_student()
+    if not student:
+        return jsonify({
+            "success": False,
+            "message": "Student profile not found."
+        }), 404
+
+    from tasks import export_student_applications
+    # Trigger Celery Task asynchronously
+    export_student_applications.delay(student.id, student.user.id)
+
+    return jsonify({
+        "success": True,
+        "message": "CSV export job initiated. You will receive a notification when the download link is ready!"
+    }), 202
+
+
 

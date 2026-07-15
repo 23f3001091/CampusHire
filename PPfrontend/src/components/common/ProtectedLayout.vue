@@ -76,13 +76,13 @@
         <div class="ms-auto d-flex align-items-center gap-3">
           <!-- Notification Dropdown -->
           <div class="dropdown">
-            <button class="btn btn-light position-relative p-2 rounded-circle" type="button" data-bs-toggle="dropdown" aria-expanded="false" @click="loadNotifications">
+            <button class="btn btn-light position-relative p-2 rounded-circle" type="button" @click="toggleDropdown">
               <i class="bi bi-bell-fill fs-5 text-secondary"></i>
               <span v-if="unreadCount > 0" class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger">
                 {{ unreadCount }}
               </span>
             </button>
-            <ul class="dropdown-menu dropdown-menu-end shadow border-0 p-0 notification-menu" style="min-width: 320px; max-height: 400px; overflow-y: auto;">
+            <ul class="dropdown-menu dropdown-menu-end shadow border-0 p-0 notification-menu" :class="{ 'show': isDropdownOpen }" style="min-width: 320px; max-height: 400px; overflow-y: auto; position: absolute; right: 0;">
               <li class="p-3 border-bottom bg-light d-flex justify-content-between align-items-center">
                 <span class="fw-bold">Notifications</span>
                 <button v-if="unreadCount > 0" class="btn btn-link btn-sm text-decoration-none p-0 text-primary fw-bold" @click.stop="markAllRead">Mark all read</button>
@@ -92,8 +92,9 @@
                   <span class="text-primary">{{ notif.title }}</span>
                   <span class="text-muted fw-normal fs-8">{{ formatDate(notif.created_at) }}</span>
                 </div>
-                <div class="text-wrap fs-8 text-secondary">{{ notif.message }}</div>
+                <div class="text-wrap fs-8 text-secondary" v-html="notif.message"></div>
               </li>
+
               <li v-if="notifications.length === 0" class="p-4 text-center text-muted">
                 No notifications yet
               </li>
@@ -121,6 +122,7 @@ import { getProfile } from "@/api/profile";
 import { getUnreadCount, getNotifications, markNotificationRead, markAllNotificationsRead } from "@/api/notification";
 import { removeToken } from "@/utils/token";
 
+
 const router = useRouter();
 const isSidebarOpen = ref(true);
 const userEmail = ref("");
@@ -132,6 +134,19 @@ const userInitials = computed(() => {
 const notifications = ref([]);
 const unreadCount = ref(0);
 let pollInterval = null;
+const isDropdownOpen = ref(false);
+
+function toggleDropdown(event) {
+  event.stopPropagation();
+  isDropdownOpen.value = !isDropdownOpen.value;
+  if (isDropdownOpen.value) {
+    loadNotifications();
+  }
+}
+
+function closeDropdown() {
+  isDropdownOpen.value = false;
+}
 
 function toggleSidebar() {
   isSidebarOpen.value = !isSidebarOpen.value;
@@ -194,10 +209,12 @@ onMounted(() => {
   loadUserProfile();
   loadNotificationsCount();
   pollInterval = setInterval(loadNotificationsCount, 15000);
+  window.addEventListener("click", closeDropdown);
 });
 
 onUnmounted(() => {
   clearInterval(pollInterval);
+  window.removeEventListener("click", closeDropdown);
 });
 </script>
 

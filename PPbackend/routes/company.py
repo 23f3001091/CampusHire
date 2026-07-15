@@ -1145,3 +1145,49 @@ def revoke_offer(offer_id):
 
     }), 200
 
+# -------------------------------------------------------------
+# Trigger Placements CSV Export (Async)
+# -------------------------------------------------------------
+@company_bp.route("/export-placements", methods=["POST"])
+@company_required
+def export_placements_csv():
+    company = get_logged_in_company()
+    if not company:
+        return jsonify({
+            "success": False,
+            "message": "Company profile not found."
+        }), 404
+
+    from tasks import export_company_placements
+    # Trigger Celery Task
+    export_company_placements.delay(company.id, company.user_id)
+
+    return jsonify({
+        "success": True,
+        "message": "Placements export job initiated. You will receive a notification when the download link is ready!"
+    }), 202
+
+
+# -------------------------------------------------------------
+# Trigger Placement Report Generation (Async)
+# -------------------------------------------------------------
+@company_bp.route("/generate-report", methods=["POST"])
+@company_required
+def generate_placement_report():
+    company = get_logged_in_company()
+    if not company:
+        return jsonify({
+            "success": False,
+            "message": "Company profile not found."
+        }), 404
+
+    from tasks import generate_monthly_report
+    # Trigger Celery Task
+    generate_monthly_report.delay(company.id, company.user_id)
+
+    return jsonify({
+        "success": True,
+        "message": "Placement analytics report generation initiated. You will receive a notification when it is ready!"
+    }), 202
+
+

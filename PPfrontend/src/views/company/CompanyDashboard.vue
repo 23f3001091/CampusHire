@@ -75,19 +75,74 @@
           </div>
         </div>
       </div>
+
+      <!-- Reports & Exports Card -->
+      <div class="col-md-12 mt-4" v-if="approvalStatus === 'approved'">
+        <div class="card shadow-sm border-0 border-top border-warning border-4">
+          <div class="card-body p-4">
+            <h5 class="fw-bold mb-3 text-warning">Reports & Exports</h5>
+            <p class="text-muted">Export placement drive history to CSV format, or trigger/generate your monthly placement report containing analytics and statistical summaries.</p>
+            <div class="d-flex gap-3">
+              <button class="btn btn-outline-warning" @click="exportCSV" :disabled="exporting">
+                <i class="bi bi-file-earmark-spreadsheet-fill me-1"></i>
+                {{ exporting ? 'Exporting...' : 'Export Placements (CSV)' }}
+              </button>
+              <button class="btn btn-outline-primary" @click="generateReport" :disabled="generating">
+                <i class="bi bi-file-earmark-pdf-fill me-1"></i>
+                {{ generating ? 'Generating...' : 'Generate Monthly Report (PDF/HTML)' }}
+              </button>
+            </div>
+            <div v-if="reportStatus" class="mt-3 alert alert-info py-2 px-3 small mb-0">
+              {{ reportStatus }}
+            </div>
+          </div>
+        </div>
+      </div>
+
     </div>
   </div>
 </template>
 
 <script setup>
 import { ref, onMounted, computed } from "vue";
-import { getCompanyDashboard } from "@/api/company";
+import { getCompanyDashboard, triggerPlacementsExport, triggerPlacementReport } from "@/api/company";
 
 const loading = ref(true);
 const companyName = ref("");
 const approvalStatus = ref("");
 const totalDrives = ref(0);
 const totalApplications = ref(0);
+const exporting = ref(false);
+const generating = ref(false);
+const reportStatus = ref("");
+
+async function exportCSV() {
+  exporting.value = true;
+  reportStatus.value = "";
+  try {
+    const res = await triggerPlacementsExport();
+    reportStatus.value = res.data.message || "CSV Export triggered successfully!";
+    alert(res.data.message || "CSV Export started. Check notifications shortly!");
+  } catch (err) {
+    alert(err.response?.data?.message || "Failed to trigger export.");
+  } finally {
+    exporting.value = false;
+  }
+}
+
+async function generateReport() {
+  generating.value = true;
+  reportStatus.value = "";
+  try {
+    const res = await triggerPlacementReport();
+    reportStatus.value = res.data.message || "Monthly report generation triggered successfully!";
+    alert(res.data.message || "Report generation started. Check notifications shortly!");
+  } catch (err) {
+    alert(err.response?.data?.message || "Failed to generate report.");
+  } finally {
+    generating.value = false;
+  }
+}
 
 const statusBadgeClass = computed(() => {
   if (approvalStatus.value === "approved") return "bg-success";

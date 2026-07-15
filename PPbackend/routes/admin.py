@@ -1128,4 +1128,19 @@ def get_admin_application_details(app_id):
             "student_remarks": app.student_remarks,
             "company_remarks": app.company_remarks
         }
-    }), 200
+    }), 200
+
+# -------------------------------------------------------------
+# Trigger Interview Reminders (Manual test)
+# -------------------------------------------------------------
+@admin_bp.route("/trigger-reminders", methods=["POST"])
+@admin_required
+def trigger_reminders():
+    from tasks import send_interview_reminders
+    res = send_interview_reminders()
+    return jsonify({
+        "success": True,
+        "message": "Reminders scan triggered manually.",
+        "detail": res
+    }), 200
+
