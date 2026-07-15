@@ -7,13 +7,24 @@ import RegisterView from "@/views/auth/RegisterView.vue";
 import StudentProfileView from "@/views/profile/StudentProfileView.vue";
 import CompanyProfileView from "@/views/profile/CompanyProfileView.vue";
 import StudentDashboard from "@/views/student/StudentDashboard.vue";
+import StudentDrives from "@/views/student/StudentDrives.vue";
+import StudentApplications from "@/views/student/StudentApplications.vue";
+import StudentCompanyDetails from "@/views/student/StudentCompanyDetails.vue";
+import StudentDriveDetails from "@/views/student/StudentDriveDetails.vue";
 import CompanyDashboard from "@/views/company/CompanyDashboard.vue";
+import CompanyDrives from "@/views/company/CompanyDrives.vue";
+import CompanyDriveDetails from "@/views/company/CompanyDriveDetails.vue";
 import AdminDashboard from "@/views/admin/AdminDashboard.vue";
 import WaitingApproval from "@/views/common/WaitingApproval.vue";
 import NotFound from "@/views/common/NotFound.vue";
 import PendingCompanies from "@/views/admin/PendingCompanies.vue";
+import AdminCompanies from "@/views/admin/AdminCompanies.vue";
+import AdminStudents from "@/views/admin/AdminStudents.vue";
+import AdminPlacementDrives from "@/views/admin/AdminPlacementDrives.vue";
+import AdminDriveDetails from "@/views/admin/AdminDriveDetails.vue";
 
-// Utility & API Imports
+// Component & API Imports
+import ProtectedLayout from "@/components/common/ProtectedLayout.vue";
 import { getToken } from "@/utils/token";
 import { getProfile } from "@/api/profile";
 
@@ -37,6 +48,10 @@ const routes = [
     meta: { public: true }
   },
   {
+    path: "/waiting-approval",
+    component: WaitingApproval
+  },
+  {
     path: "/student/profile",
     component: StudentProfileView
   },
@@ -45,29 +60,71 @@ const routes = [
     component: CompanyProfileView
   },
   {
-    path: "/student/dashboard",
-    component: StudentDashboard
+    path: "/",
+    component: ProtectedLayout,
+    children: [
+      {
+        path: "student/dashboard",
+        component: StudentDashboard
+      },
+      {
+        path: "student/company/:id",
+        component: StudentCompanyDetails
+      },
+      {
+        path: "student/drive/:id",
+        component: StudentDriveDetails
+      },
+      {
+        path: "student/drives",
+        component: StudentDrives
+      },
+      {
+        path: "student/applications",
+        component: StudentApplications
+      },
+      {
+        path: "company/dashboard",
+        component: CompanyDashboard
+      },
+      {
+        path: "company/drives",
+        component: CompanyDrives
+      },
+      {
+        path: "company/drive/:id",
+        component: CompanyDriveDetails
+      },
+      {
+        path: "admin/dashboard",
+        component: AdminDashboard
+      },
+      {
+        path: "admin/companies",
+        component: AdminCompanies
+      },
+      {
+        path: "admin/students",
+        component: AdminStudents
+      },
+      {
+        path: "admin/placement-drives",
+        component: AdminPlacementDrives
+      },
+      {
+        path: "admin/placement-drive/:id",
+        component: AdminDriveDetails
+      },
+      {
+        path: "admin/pending-companies",
+        component: PendingCompanies
+      }
+    ]
   },
-  {
-    path: "/company/dashboard",
-    component: CompanyDashboard
-  },
-  {
-    path: "/admin/dashboard",
-    component: AdminDashboard
-  },
-  {
-    path: "/waiting-approval",
-    component: WaitingApproval
-  },
-  {
-    path: "/admin/pending-companies",
-    component: PendingCompanies
-  }, // <-- Fixed: Added the missing comma here
   {
     path: "/:pathMatch(.*)*",
     name: "NotFound",
-    component: NotFound // <-- Fixed: Cleaned up duplicate component property/import
+    component: NotFound
   }
 ];
 

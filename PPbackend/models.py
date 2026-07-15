@@ -109,6 +109,20 @@ class PlacementDrive(db.Model):
     applications = db.relationship('Application', backref='drive', lazy=True)
     offers = db.relationship('Offer', backref='drive', lazy=True)
 
+    def is_student_eligible_year(self, student_year):
+        # 100 means "Anyone"
+        if self.eligible_year == 100:
+            return True
+        # 30 means "3rd Year & Above"
+        elif self.eligible_year == 30:
+            return student_year >= 3
+        # 40 means "Recent Passouts" (which corresponds to year 4)
+        elif self.eligible_year == 40:
+            return student_year == 4
+        # Standard check
+        return student_year == self.eligible_year
+
+
 
 class Application(db.Model):
     __tablename__ = 'application'

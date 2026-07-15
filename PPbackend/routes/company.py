@@ -352,6 +352,69 @@ def placement_drive_details(drive_id):
 
 
 # -------------------------------------------------------------
+# Update Placement Drive (Only if status is draft)
+# -------------------------------------------------------------
+@company_bp.route("/placement-drive/<string:drive_id>", methods=["PUT"])
+@company_required
+def update_placement_drive(drive_id):
+    company = get_logged_in_company()
+    drive = PlacementDrive.query.filter_by(
+        id=drive_id,
+        company_id=company.id
+    ).first()
+
+    if not drive:
+        return jsonify({
+            "success": False,
+            "message": "Placement drive not found."
+        }), 404
+
+    if drive.status != "draft":
+        return jsonify({
+            "success": False,
+            "message": "Only draft drives can be edited."
+        }), 400
+
+    data = request.get_json()
+
+    if "job_title" in data:
+        drive.job_title = data["job_title"]
+    if "job_type" in data:
+        drive.job_type = data["job_type"]
+    if "job_description" in data:
+        drive.job_description = data["job_description"]
+    if "ctc_lpa" in data:
+        drive.ctc_lpa = data["ctc_lpa"]
+    if "eligible_branches" in data:
+        drive.eligible_branches = data["eligible_branches"]
+    if "min_cgpa" in data:
+        drive.min_cgpa = data["min_cgpa"]
+    if "eligible_year" in data:
+        drive.eligible_year = data["eligible_year"]
+    if "max_backlogs" in data:
+        drive.max_backlogs = data["max_backlogs"]
+    if "location" in data:
+        drive.location = data["location"]
+    if "application_deadline" in data:
+        drive.application_deadline = datetime.strptime(
+            data["application_deadline"],
+            "%Y-%m-%d"
+        ).date()
+    if "drive_date" in data:
+        drive.drive_date = datetime.strptime(
+            data["drive_date"],
+            "%Y-%m-%d"
+        ).date()
+
+    db.session.commit()
+
+    return jsonify({
+        "success": True,
+        "message": "Placement drive updated successfully."
+    }), 200
+
+
+# -------------------------------------------------------------
 # Publish Placement Drive
 # -------------------------------------------------------------
 @company_bp.route("/placement-drive/<string:drive_id>/publish", methods=["PUT"])
@@ -498,6 +561,60 @@ def drive_applications(drive_id):
 # -------------------------------------------------------------
 # Update Application Status
 # -------------------------------------------------------------
+# View Application details (including Student Profile)
+# -------------------------------------------------------------
+@company_bp.route("/application/<string:application_id>", methods=["GET"])
+@company_required
+def get_application_details(application_id):
+    company = get_logged_in_company()
+    application = db.session.get(Application, application_id)
+    
+    if not application:
+        return jsonify({
+            "success": False,
+            "message": "Application not found."
+        }), 404
+
+    if application.drive.company_id != company.id:
+        return jsonify({
+            "success": False,
+            "message": "Unauthorized."
+        }), 403
+
+    student = application.student
+    return jsonify({
+        "success": True,
+        "data": {
+            "application_id": application.id,
+            "status": application.status,
+            "applied_at": application.applied_at.isoformat(),
+            "company_remarks": application.company_remarks,
+            "student_remarks": application.student_remarks,
+            "rejection_reason": application.rejection_reason,
+            "job_title": application.drive.job_title,
+            "drive_id": application.drive.id,
+            
+            "student": {
+                "id": student.id,
+                "full_name": student.full_name,
+                "roll_number": student.roll_number,
+                "branch": student.branch,
+                "department": student.department,
+                "current_year": student.current_year,
+                "cgpa": float(student.cgpa),
+                "resume_url": student.resume_url,
+                "skills": student.skills,
+                "certifications": student.certifications,
+                "linkedin_url": student.linkedin_url,
+                "github_url": student.github_url,
+                "phone": student.phone,
+                "placement_status": student.placement_status
+            }
+        }
+    }), 200
+
+
+# -------------------------------------------------------------
 @company_bp.route("/application/<string:application_id>/status", methods=["PUT"])
 @company_required
 def update_application_status(application_id):
@@ -522,6 +639,12 @@ def update_application_status(application_id):
         }), 403
 
     body = request.get_json()
+
+    if application.status in ["interviewing", "selected", "rejected"] and body["status"] in ["shortlisted", "applied"]:
+        return jsonify({
+            "success": False,
+            "message": f"Cannot revert application status to {body['status']} once interview process has proceeded."
+        }), 400
 
     application.status = body["status"]
 

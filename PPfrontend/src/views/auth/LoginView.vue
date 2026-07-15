@@ -22,18 +22,16 @@ Welcome Back
 @submit="handleLogin"
 />
 
-<div class="text-center mt-4">
+            <div class="text-center mt-4">
+              Don't have an account?
+              <RouterLink to="/register">Register</RouterLink>
+            </div>
 
-Don't have an account?
-
-<RouterLink
-to="/register">
-
-Register
-
-</RouterLink>
-
-</div>
+            <div class="text-center mt-3 border-top pt-3">
+              <RouterLink to="/" class="text-decoration-none text-secondary small">
+                <i class="bi bi-arrow-left me-1"></i> Back to Landing Page
+              </RouterLink>
+            </div>
 
 </div>
 
@@ -79,7 +77,7 @@ async function handleLogin(form) {
       case "company":
         if (!profile.profile_completed) {
           router.push("/company/profile")
-        } else if (profile.profile.approval_status === "approved") {
+        } else if (profile.approval_status === "approved") {
           router.push("/company/dashboard")
         } else {
           router.push("/waiting-approval")

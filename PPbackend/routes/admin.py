@@ -876,6 +876,50 @@ def approve_placement_drive(drive_id):
     }), 200
 
 # -------------------------------------------------------------
+# Reject Placement Drive
+# -------------------------------------------------------------
+@admin_bp.route("/placement-drive/<string:drive_id>/reject", methods=["PUT"])
+@admin_required
+def reject_placement_drive(drive_id):
+
+    drive = db.session.get(
+        PlacementDrive,
+        drive_id
+    )
+
+    if not drive:
+
+        return jsonify({
+
+            "success": False,
+
+            "message": "Placement drive not found."
+
+        }), 404
+
+    if drive.status == "active":
+
+        return jsonify({
+
+            "success": False,
+
+            "message": "Placement drive already approved."
+
+        }), 409
+
+    drive.status = "cancelled"
+
+    db.session.commit()
+
+    return jsonify({
+
+        "success": True,
+
+        "message": "Placement drive rejected successfully."
+
+    }), 200
+
+# -------------------------------------------------------------
 # All Placement Drives
 # -------------------------------------------------------------
 @admin_bp.route("/placement-drives", methods=["GET"])
@@ -1032,3 +1076,56 @@ def search_placement_drives():
         "data": data
 
     }), 200
+
+
+# -------------------------------------------------------------
+# All Student Applications
+# -------------------------------------------------------------
+@admin_bp.route("/applications", methods=["GET"])
+@admin_required
+def get_all_applications():
+    apps = Application.query.order_by(Application.applied_at.desc()).all()
+    data = []
+    for app in apps:
+        data.append({
+            "id": app.id,
+            "student_name": app.student.full_name,
+            "student_id": app.student.id,
+            "drive_title": app.drive.job_title,
+            "company_name": app.drive.company.company_name,
+            "applied_at": app.applied_at.isoformat(),
+            "status": app.status
+        })
+    return jsonify({
+        "success": True,
+        "data": data
+    }), 200
+
+
+# -------------------------------------------------------------
+# Student Application Details
+# -------------------------------------------------------------
+@admin_bp.route("/application/<string:app_id>", methods=["GET"])
+@admin_required
+def get_admin_application_details(app_id):
+    app = db.session.get(Application, app_id)
+    if not app:
+        return jsonify({
+            "success": False,
+            "message": "Application not found."
+        }), 404
+    return jsonify({
+        "success": True,
+        "data": {
+            "id": app.id,
+            "student_name": app.student.full_name,
+            "department": app.student.department,
+            "drive_title": app.drive.job_title,
+            "company_name": app.drive.company.company_name,
+            "applied_at": app.applied_at.isoformat(),
+            "status": app.status,
+            "resume_url": app.student.resume_url,
+            "student_remarks": app.student_remarks,
+            "company_remarks": app.company_remarks
+        }
+    }), 200

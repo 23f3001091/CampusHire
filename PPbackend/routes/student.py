@@ -1,4 +1,5 @@
 from datetime import datetime
+from decimal import Decimal, InvalidOperation
 
 from flask import Blueprint, jsonify, request
 from flask_jwt_extended import get_jwt_identity
@@ -10,7 +11,8 @@ from models import (
     CompanyProfile,
     PlacementDrive,
     Application,
-    Offer
+    Offer,
+    Interview
 )
 
 from utils.decorators import student_required
@@ -40,13 +42,30 @@ def student_dashboard():
 
     student = get_logged_in_student()
 
-    available_drives = PlacementDrive.query.filter_by(
+    all_drives = PlacementDrive.query.filter_by(
         status="active"
-    ).count()
+    ).all()
 
     total_applications = Application.query.filter_by(
         student_id=student.id
     ).count()
+
+    # Fetch all interviews for this student
+    interviews = Interview.query.join(Application).filter(Application.student_id == student.id).order_by(Interview.scheduled_at.desc()).all()
+    
+    interviews_data = []
+    for iv in interviews:
+        interviews_data.append({
+            "id": iv.id,
+            "company": iv.application.drive.company.company_name,
+            "job_title": iv.application.drive.job_title,
+            "round_number": iv.round_number,
+            "round_name": iv.round_name,
+            "scheduled_at": iv.scheduled_at.isoformat(),
+            "mode": iv.mode,
+            "location_or_link": iv.location_or_link,
+            "result": iv.result
+        })
 
     return jsonify({
 
@@ -58,9 +77,11 @@ def student_dashboard():
 
             "placement_status": student.placement_status,
 
-            "available_drives": available_drives,
+            "available_drives": len(all_drives),
 
-            "applications": total_applications
+            "applications": total_applications,
+
+            "interviews": interviews_data
 
         }
 
@@ -118,6 +139,40 @@ def update_student_profile():
 
     data = request.get_json()
 
+    if "full_name" in data:
+        student.full_name = data["full_name"].strip()
+    
+    if "roll_number" in data:
+        roll = data["roll_number"].strip().upper()
+        other = StudentProfile.query.filter(StudentProfile.roll_number == roll, StudentProfile.id != student.id).first()
+        if other:
+            return jsonify({"success": False, "message": "Roll number already exists."}), 409
+        student.roll_number = roll
+
+    if "branch" in data:
+        student.branch = data["branch"].strip()
+
+    if "department" in data:
+        student.department = data["department"].strip()
+
+    if "current_year" in data:
+        try:
+            cy = int(data["current_year"])
+            if not 1 <= cy <= 6:
+                raise ValueError()
+            student.current_year = cy
+        except (ValueError, TypeError):
+            return jsonify({"success": False, "message": "Current academic year must be between 1 and 6."}), 400
+
+    if "cgpa" in data:
+        try:
+            cg = Decimal(str(data["cgpa"]))
+            if not Decimal("0.00") <= cg <= Decimal("10.00"):
+                raise ValueError()
+            student.cgpa = cg
+        except (ValueError, TypeError, InvalidOperation):
+            return jsonify({"success": False, "message": "CGPA must be a valid decimal number between 0.00 and 10.00."}), 400
+
     student.phone = data.get(
         "phone",
         student.phone
@@ -173,20 +228,24 @@ def available_drives():
 
     for drive in drives:
 
-        if student.cgpa < drive.min_cgpa:
-            continue
+        is_eligible = (
+            student.cgpa >= drive.min_cgpa and
+            drive.is_student_eligible_year(student.current_year) and
+            student.branch in drive.eligible_branches
+        )
 
-        if student.current_year != drive.eligible_year:
-            continue
-
-        if student.branch not in drive.eligible_branches:
-            continue
+        has_applied = Application.query.filter_by(
+            student_id=student.id,
+            drive_id=drive.id
+        ).first() is not None
 
         data.append({
 
             "id": drive.id,
 
             "company": drive.company.company_name,
+
+            "company_id": drive.company.id,
 
             "job_title": drive.job_title,
 
@@ -198,7 +257,11 @@ def available_drives():
 
             "deadline": drive.application_deadline.isoformat(),
 
-            "drive_date": drive.drive_date.isoformat()
+            "drive_date": drive.drive_date.isoformat(),
+
+            "has_applied": has_applied,
+
+            "is_eligible": is_eligible
 
         })
 
@@ -230,13 +293,23 @@ def drive_details(drive_id):
 
         }), 404
 
+    student = get_logged_in_student()
+    has_applied = Application.query.filter_by(
+        student_id=student.id,
+        drive_id=drive.id
+    ).first() is not None
+
     return jsonify({
 
         "success": True,
 
         "data": {
 
+            "id": drive.id,
+
             "company": drive.company.company_name,
+
+            "company_id": drive.company.id,
 
             "job_title": drive.job_title,
 
@@ -256,7 +329,9 @@ def drive_details(drive_id):
 
             "deadline": drive.application_deadline.isoformat(),
 
-            "drive_date": drive.drive_date.isoformat()
+            "drive_date": drive.drive_date.isoformat(),
+
+            "has_applied": has_applied
 
         }
 
@@ -323,7 +398,7 @@ def apply_drive(drive_id):
 
         }), 400
 
-    if student.current_year != drive.eligible_year:
+    if not drive.is_student_eligible_year(student.current_year):
 
         return jsonify({
 
@@ -463,7 +538,17 @@ def application_details(application_id):
 
             "applied_at": application.applied_at.isoformat(),
 
-            "status_updated_at": application.status_updated_at.isoformat()
+            "status_updated_at": application.status_updated_at.isoformat(),
+
+            "interviews": [{
+                "id": i.id,
+                "round_number": i.round_number,
+                "round_name": i.round_name,
+                "scheduled_at": i.scheduled_at.isoformat(),
+                "mode": i.mode,
+                "location_or_link": i.location_or_link,
+                "result": i.result
+            } for i in application.interviews]
 
         }
 
@@ -568,4 +653,144 @@ def placement_history():
         "data": data
 
     }), 200
+
+# -------------------------------------------------------------
+# Update Offer Status (Accept / Decline)
+# -------------------------------------------------------------
+@student_bp.route("/offer/<string:offer_id>/status", methods=["PUT"])
+@student_required
+def update_offer_status(offer_id):
+
+    student = get_logged_in_student()
+
+    offer = db.session.get(
+        Offer,
+        offer_id
+    )
+
+    if not offer or offer.student_id != student.id:
+
+        return jsonify({
+
+            "success": False,
+
+            "message": "Offer not found."
+
+        }), 404
+
+    body = request.get_json(silent=True) or {}
+    status = body.get("status")
+
+    if status not in ["accepted", "declined"]:
+
+        return jsonify({
+
+            "success": False,
+
+            "message": "Invalid offer status response."
+
+        }), 400
+
+    offer.status = status
+    offer.responded_at = datetime.utcnow()
+
+    if status == "accepted":
+        student.placement_status = "placed"
+    elif status == "declined":
+        # Check if there are any other accepted offers
+        other_accepted = Offer.query.filter_by(
+            student_id=student.id,
+            status="accepted"
+        ).first()
+
+        if not other_accepted:
+            student.placement_status = "open"
+
+    db.session.commit()
+
+    return jsonify({
+
+        "success": True,
+
+        "message": f"Offer {status} successfully."
+
+    }), 200
+
+
+# -------------------------------------------------------------
+# Approved Companies list for Students
+# -------------------------------------------------------------
+@student_bp.route("/companies", methods=["GET"])
+@student_required
+def get_approved_companies():
+    companies = CompanyProfile.query.filter_by(approval_status="approved").all()
+    data = []
+    for company in companies:
+        data.append({
+            "id": company.id,
+            "company_name": company.company_name,
+            "industry": company.industry,
+            "website": company.website,
+            "description": company.description
+        })
+    return jsonify({
+        "success": True,
+        "data": data
+    }), 200
+
+
+# -------------------------------------------------------------
+# Company details for Students (includes its active drives)
+# -------------------------------------------------------------
+@student_bp.route("/company/<string:company_id>", methods=["GET"])
+@student_required
+def get_company_details(company_id):
+    company = db.session.get(CompanyProfile, company_id)
+    if not company or company.approval_status != "approved":
+        return jsonify({
+            "success": False,
+            "message": "Company not found."
+        }), 404
+
+    student = get_logged_in_student()
+
+    # Get active drives for this company
+    drives = PlacementDrive.query.filter_by(company_id=company_id, status="active").all()
+    drives_data = []
+    for drive in drives:
+        is_eligible = (
+            student.cgpa >= drive.min_cgpa and
+            drive.is_student_eligible_year(student.current_year) and
+            student.branch in drive.eligible_branches
+        )
+        has_applied = Application.query.filter_by(
+            student_id=student.id,
+            drive_id=drive.id
+        ).first() is not None
+
+        drives_data.append({
+            "id": drive.id,
+            "job_title": drive.job_title,
+            "job_type": drive.job_type,
+            "ctc_lpa": float(drive.ctc_lpa),
+            "location": drive.location,
+            "deadline": drive.application_deadline.isoformat(),
+            "is_eligible": is_eligible,
+            "has_applied": has_applied
+        })
+
+    return jsonify({
+        "success": True,
+        "data": {
+            "id": company.id,
+            "company_name": company.company_name,
+            "industry": company.industry,
+            "website": company.website,
+            "description": company.description,
+            "hr_name": company.hr_name,
+            "hr_email": company.hr_email,
+            "drives": drives_data
+        }
+    }), 200
+
 

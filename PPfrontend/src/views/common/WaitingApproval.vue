@@ -104,7 +104,7 @@ async function checkApprovalStatus() {
 function logout() {
   removeToken()
   clearInterval(pollInterval)
-  router.push("/login")
+  router.push("/")
 }
 
 // Start polling for approval status every 5 seconds
