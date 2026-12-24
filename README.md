@@ -41,7 +41,7 @@ The backend will run at:
 Open PowerShell and run:
 
 ```powershell
-cd "C:\Users\Yuvraj Singh\Documents\IITM\MAD2_project_jan\placement_portal_application\CampusHire\PPfrontend"
+cd "PPfrontend"
 npm install
 npm run dev
 ```
